@@ -103,6 +103,10 @@ class Settings(BaseSettings):
     # True sends the digest to the litellm gateway instead (litellm_base_url +
     # llm_api_key); digest_model is then a gateway alias.
     digest_via_gateway: bool = Field(default=False)
+    # Output budget for the digest call. Models that reason before answering
+    # spend part of it on hidden reasoning, so they need a larger budget
+    # (zai-glm: 16000) or the digest is cut off at the cap.
+    digest_max_tokens: int = Field(default=6000)
     digest_cash_to_deploy: str = Field(default="200000")
     digest_url: str = Field(default="https://trackdash.example.com/digest")
     # Digest chat — default model when the request doesn't pick one; falls back

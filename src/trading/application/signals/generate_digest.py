@@ -50,6 +50,10 @@ if TYPE_CHECKING:
 _log = logging.getLogger(__name__)
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+DIGEST_MAX_TOKENS_DEFAULT = 6000
+# Generous: a gateway model that reasons first can take 200+ s on a 16000-token
+# budget (about 75 tokens/s). The digest falls back to its template on timeout.
+_CALL_TIMEOUT_S = 300.0
 
 # Acted-on detection: a position/cash delta counts as "the user executed the
 # recommendation" when it lands within ±15% of the recommended amount. May
@@ -182,6 +186,7 @@ async def execute(
     openrouter_api_key: str = "",
     model: str = "anthropic/claude-opus-4.8",
     api_url: str = "",
+    max_tokens: int = DIGEST_MAX_TOKENS_DEFAULT,
     cash_to_deploy: str = "0",
     broker: BrokerPort | None = None,
     self_directed_account_id: str = "",
@@ -189,7 +194,8 @@ async def execute(
     """Generate + persist the daily digest (and its recommendation-ledger row).
 
     `openrouter_api_key` is the key for the model call; `api_url` overrides the
-    OpenRouter endpoint with another chat/completions URL (empty = OpenRouter).
+    OpenRouter endpoint with another chat/completions URL (empty = OpenRouter);
+    `max_tokens` is the model's output budget.
     """
     now = uow.clock.now()
     session = uow.session
@@ -244,7 +250,7 @@ async def execute(
     if openrouter_api_key:
         try:
             md, excerpt = await _call_openrouter(
-                context, openrouter_api_key, model, api_url or OPENROUTER_URL
+                context, openrouter_api_key, model, api_url or OPENROUTER_URL, max_tokens
             )
             if md and len(md) > 200:  # reject empty / truncated responses
                 summary, push, generated_by = md, (excerpt or push), "openrouter"
@@ -781,10 +787,14 @@ def _build_context(
 
 
 async def _call_openrouter(
-    context: str, api_key: str, model: str, api_url: str = OPENROUTER_URL
+    context: str,
+    api_key: str,
+    model: str,
+    api_url: str = OPENROUTER_URL,
+    max_tokens: int = DIGEST_MAX_TOKENS_DEFAULT,
 ) -> tuple[str, str]:
     """POST the digest prompt to `api_url` (OpenRouter unless overridden)."""
-    async with httpx.AsyncClient(timeout=180.0) as client:
+    async with httpx.AsyncClient(timeout=_CALL_TIMEOUT_S) as client:
         resp = await client.post(
             api_url,
             headers={
@@ -795,7 +805,7 @@ async def _call_openrouter(
             },
             json={
                 "model": model,
-                "max_tokens": 6000,
+                "max_tokens": max_tokens,
                 "messages": [
                     {"role": "system", "content": _SYSTEM_PROMPT},
                     {"role": "user", "content": context},

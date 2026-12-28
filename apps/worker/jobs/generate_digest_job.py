@@ -80,6 +80,7 @@ async def run_digest() -> None:
                     openrouter_api_key=api_key,
                     model=settings.digest_model,
                     api_url=api_url,
+                    max_tokens=settings.digest_max_tokens,
                     cash_to_deploy=settings.digest_cash_to_deploy,
                     broker=broker,
                     self_directed_account_id=settings.self_directed_account_id,

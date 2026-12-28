@@ -41,3 +41,11 @@ def test_setting_defaults_to_off_and_reads_its_env_var(monkeypatch) -> None:
 
     monkeypatch.setenv("DIGEST_VIA_GATEWAY", "true")
     assert Settings(_env_file=None).digest_via_gateway is True
+
+
+def test_token_budget_defaults_to_6000_and_reads_its_env_var(monkeypatch) -> None:
+    monkeypatch.delenv("DIGEST_MAX_TOKENS", raising=False)
+    assert Settings(_env_file=None).digest_max_tokens == 6000
+
+    monkeypatch.setenv("DIGEST_MAX_TOKENS", "16000")
+    assert Settings(_env_file=None).digest_max_tokens == 16000

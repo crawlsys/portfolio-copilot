@@ -57,6 +57,15 @@ async def test_call_posts_to_the_given_gateway_url(monkeypatch: pytest.MonkeyPat
     assert seen["url"] == GATEWAY_URL
     assert seen["auth"] == "Bearer gw-key"
     assert seen["body"]["model"] == "zai-glm"
-    assert seen["body"]["max_tokens"] == 6000
+    assert seen["body"]["max_tokens"] == gd.DIGEST_MAX_TOKENS_DEFAULT == 6000
     assert text.startswith("# Daily Digest")
     assert push == "HOLD — nothing to do."
+
+
+@pytest.mark.asyncio
+async def test_call_uses_the_token_budget_it_is_given(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen = _mock_api(monkeypatch)
+
+    await gd._call_openrouter("context", "gw-key", "zai-glm", api_url=GATEWAY_URL, max_tokens=16000)
+
+    assert seen["body"]["max_tokens"] == 16000
