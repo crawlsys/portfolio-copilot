@@ -297,8 +297,16 @@ def _fake_llm(block: str):  # type: ignore[no-untyped-def]
 
     captured: dict[str, str] = {}
 
-    async def call(context: str, api_key: str, model: str) -> tuple[str, str]:
+    async def call(
+        context: str,
+        api_key: str,
+        model: str,
+        api_url: str = gd.OPENROUTER_URL,
+        max_tokens: int = gd.DIGEST_MAX_TOKENS_DEFAULT,
+    ) -> tuple[str, str]:
         captured["context"] = context
+        assert api_url == gd.OPENROUTER_URL  # no gateway override in these tests
+        assert max_tokens == 6000  # and the stock token budget
         md = (
             "# Daily Digest\n\n## TL;DR\n- test\n\n## Action of the Day\n"
             "Do the thing.\n\n" + block + "\n"
@@ -484,3 +492,43 @@ async def test_malformed_block_still_persists_digest_with_hold(
     assert len(rows) == 1
     assert rows[0].verb == "HOLD"
     assert "parse failed" in rows[0].rationale
+
+
+@pytestmark_db
+@pytest.mark.asyncio
+async def test_execute_passes_the_gateway_url_and_key_to_the_model_call(
+    engine, uow, monkeypatch
+) -> None:
+    """A gateway api_url reaches the transport untouched, with the key it was given."""
+    seen: dict[str, str] = {}
+
+    async def call(
+        context: str,
+        api_key: str,
+        model: str,
+        api_url: str = gd.OPENROUTER_URL,
+        max_tokens: int = gd.DIGEST_MAX_TOKENS_DEFAULT,
+    ) -> tuple[str, str]:
+        seen.update(api_url=api_url, api_key=api_key, model=model, max_tokens=max_tokens)
+        return "# Daily Digest\n\n## Action of the Day\n" + "Hold. " * 60, "push summary"
+
+    monkeypatch.setattr(gd, "_call_openrouter", call)
+
+    async with uow:
+        result = await execute(
+            GenerateDigestCommand(correlation_id=uuid4(), actor="test"),
+            uow=uow,
+            openrouter_api_key="gw-key",
+            model="zai-glm",
+            api_url="http://litellm.local-ai.svc.cluster.local:4000/v1/chat/completions",
+            max_tokens=16000,
+        )
+
+    assert seen == {
+        "api_url": "http://litellm.local-ai.svc.cluster.local:4000/v1/chat/completions",
+        "api_key": "gw-key",
+        "model": "zai-glm",
+        "max_tokens": 16000,
+    }
+    assert result.generated_by == "openrouter"
+    assert result.model == "zai-glm"

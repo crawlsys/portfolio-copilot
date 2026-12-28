@@ -184,6 +184,9 @@ Nothing is hardcoded; secrets come from the environment.
 | `QUIVER_API_KEY` | Congressional disclosures |
 | `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_MODEL` | LLM gateway (e.g. `litellm` / `local-strong`) |
 | `LITELLM_BASE_URL` | LLM gateway base URL |
+| `OPENROUTER_API_KEY` / `DIGEST_MODEL` | Daily digest model: an OpenRouter model name + its key (default) |
+| `DIGEST_VIA_GATEWAY` | `true` sends the digest to the litellm gateway instead; `DIGEST_MODEL` is then a gateway alias |
+| `DIGEST_MAX_TOKENS` | Output budget for the digest call (default `6000`; use `16000` for `zai-glm`, which spends part of it on reasoning) |
 | `PUSH_PROVIDER` | `pushover` or `ntfy` |
 | `PUSHOVER_API_TOKEN` / `PUSHOVER_USER_KEY` | Pushover credentials |
 | `SCHWAB_CLIENT_ID` / `SCHWAB_CLIENT_SECRET` | Schwab OAuth app credentials |
